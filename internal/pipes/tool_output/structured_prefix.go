@@ -2,6 +2,7 @@ package tooloutput
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/compresr/context-gateway/internal/formats"
 	"github.com/compresr/context-gateway/internal/tokenizer"
@@ -87,6 +88,24 @@ func findBoundary(content, format string, pos int) int {
 		}
 	}
 
-	// No boundary found — cut at pos
-	return pos
+	// No boundary found — cut at pos, moved to a rune boundary so the split
+	// never lands inside a multi-byte character.
+	return runeBoundary(content, pos)
+}
+
+// runeBoundary moves pos back to the start of the rune it falls in. If that
+// would leave an empty prefix, it moves forward past the first rune instead.
+func runeBoundary(content string, pos int) int {
+	if pos <= 0 || pos >= len(content) {
+		return pos
+	}
+	start := pos
+	for start > 0 && !utf8.RuneStart(content[start]) {
+		start--
+	}
+	if start == 0 {
+		_, size := utf8.DecodeRuneInString(content)
+		return size
+	}
+	return start
 }
